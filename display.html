@@ -1,0 +1,286 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Display</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --dim: #8b949e;
+    --accent: #58a6ff;
+    --code-bg: #161b22;
+  }
+  * { box-sizing: border-box; cursor: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: clamp(18px, 2.6vw, 34px);
+    line-height: 1.45;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    padding: 0.6em 1.2em;
+    color: var(--dim);
+    font-size: 0.5em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 1px solid #21262d;
+    flex: 0 0 auto;
+  }
+  #dot {
+    width: 0.9em; height: 0.9em;
+    border-radius: 50%;
+    background: #f85149;
+    flex: 0 0 auto;
+  }
+  #dot.connected { background: #3fb950; }
+  #main {
+    flex: 1 1 auto;
+    padding: 1.4em 1.4em;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  /* the ONE panel: whatever is current */
+  #panel {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start; /* content pinned to the top half */
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+    animation: fadein 0.3s ease-out;
+  }
+  #panel .inner {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 38vh; /* center within the top zone, not the whole screen */
+  }
+  @keyframes fadein {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+  }
+  #panel .who {
+    color: var(--accent);
+    font-size: 0.5em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 0.5em;
+  }
+  #panel .user {
+    color: var(--dim);
+    font-size: 0.6em;
+    margin-bottom: 0.4em;
+    font-style: italic;
+  }
+  #panel .user::before { content: "🎤 "; font-style: normal; }
+  /* thinking / status state */
+  #panel.thinking .who { color: #d29922; }
+  .spinner {
+    width: 0.9em; height: 0.9em;
+    border: 0.18em solid #30363d;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    display: inline-block;
+    animation: spin 0.9s linear infinite;
+    vertical-align: -0.15em;
+    margin-right: 0.5em;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* idle state */
+  #panel.idle { color: var(--dim); }
+  #panel.idle .big { font-size: 1.4em; color: var(--fg); }
+  /* markdown bits */
+  #panel pre {
+    background: var(--code-bg);
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 0.7em 0.9em;
+    overflow: hidden;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.75em;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #panel h1, #panel h2, #panel h3 { margin: 0.4em 0 0.3em; line-height: 1.2; }
+  #panel h1 { font-size: 1.4em; }
+  #panel h2 { font-size: 1.2em; }
+  #panel h3 { font-size: 1.05em; }
+  #panel ul, #panel ol { margin: 0.3em 0; padding-left: 1.4em; }
+  #panel code {
+    background: var(--code-bg);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+  }
+  #panel pre code { background: none; padding: 0; font-size: 1em; }
+  #panel blockquote {
+    margin: 0.3em 0;
+    padding: 0.2em 0.8em;
+    border-left: 3px solid var(--accent);
+    color: var(--dim);
+  }
+  #panel a { color: var(--accent); }
+  #panel hr { border: none; border-top: 1px solid #30363d; margin: 0.8em 0; }
+  #panel img, #panel svg {
+    max-width: 100%;
+    max-height: 30vh;
+    height: auto;
+    display: block;
+    margin: 0.5em auto;
+  }
+  #panel .src {
+    margin-top: 0.8em;
+    color: var(--dim);
+    font-size: 0.45em;
+    letter-spacing: 0.04em;
+  }
+</style>
+</head>
+<body>
+<header>
+  <span id="dot"></span>
+  <span id="status">connecting…</span>
+</header>
+<main id="main">
+  <div id="panel" class="idle">
+    <div class="big">🎧</div>
+    <div>listening</div>
+  </div>
+</main>
+
+<script>
+// --- tiny markdown (headings, bold/italic, inline code, code fences, lists, links, hr, blockquote, raw svg/img)
+function inline(s) {
+  s = s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  s = s.replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+  return s;
+}
+function render(md) {
+  md = String(md).replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+  // unwrap a ```svg fence so the graphic renders as live markup, not code
+  md = md.replace(/^\s*```(?:svg|xml)?\s*\n([\s\S]*?)\n\s*```\s*$/i, "\1");
+  const lines = md.split("\n");
+  let html = "", i = 0, list = null;
+  const closeList = () => { if (list) { html += "</" + list + ">"; list = null; } };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*<img[^>]*>/i.test(line)) { closeList(); html += line.trim(); i++; continue; }
+    if (/^\s*<svg[\s>]/i.test(line)) {
+      closeList();
+      let j = i;
+      while (j < lines.length && !lines[j].includes("</svg>")) j++;
+      const end = Math.min(j, lines.length - 1);
+      html += lines.slice(i, end + 1).join("");
+      i = end + 1; continue;
+    }
+    const fence = line.match(/^```/);
+    if (fence) {
+      closeList();
+      let code = "", i2 = i + 1;
+      while (i2 < lines.length && !/^```/.test(lines[i2])) code += lines[i2++] + "\n";
+      i = i2 + 1;
+      html += "<pre><code>" + inline(code.replace(/\n$/, "")) + "</code></pre>";
+      continue;
+    }
+    if (/^\s*$/.test(line)) { closeList(); i++; continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)/);
+    if (h) { closeList(); html += "<h" + h[1].length + ">" + inline(h[2]) + "</h" + h[1].length + ">"; i++; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { closeList(); html += "<hr>"; i++; continue; }
+    const bq = line.match(/^>\s?(.*)/);
+    if (bq) {
+      closeList();
+      let buf = [bq[1]], i2 = i + 1;
+      while (i2 < lines.length) {
+        const m = lines[i2].match(/^>\s?(.*)/);
+        if (!m) break;
+        buf.push(m[1]); i2++;
+      }
+      i = i2;
+      html += "<blockquote>" + buf.map(inline).join("<br>") + "</blockquote>";
+      continue;
+    }
+    const ul = line.match(/^\s*[-*]\s+(.*)/);
+    if (ul) {
+      if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; }
+      html += "<li>" + inline(ul[1]) + "</li>";
+      i++; continue;
+    }
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)/);
+    if (ol) {
+      if (list !== "ol") { closeList(); html += "<ol>"; list = "ol"; }
+      html += "<li>" + inline(ol[1]) + "</li>";
+      i++; continue;
+    }
+    closeList();
+    html += "<p>" + inline(line) + "</p>";
+    i++;
+  }
+  closeList();
+  return html;
+}
+
+// --- single-panel UI: every event REPLACES the panel
+const panel = document.getElementById("panel");
+const dot = document.getElementById("dot");
+const status = document.getElementById("status");
+
+function setPanel(cls, html) {
+  panel.className = cls;
+  panel.innerHTML = '<div class="inner">' + html + '</div>';
+  // retrigger fade animation
+  panel.style.animation = "none";
+  void panel.offsetWidth;
+  panel.style.animation = "";
+}
+function idle() {
+  setPanel("idle", '<div class="big">🎧</div><div>listening</div>');
+}
+function thinking(userText) {
+  const t = userText ? '<div class="user">' + inline(userText) + "</div>" : "";
+  setPanel("thinking", "<span class='spinner'></span><span class='who'>thinking…</span>" + t);
+}
+function show(payload) {
+  const body = render(payload.text || "");
+  const src = payload.src ? '<div class="src">' + inline(payload.src) + "</div>" : "";
+  setPanel("", body + src);
+}
+function clear() { idle(); }
+
+function setConnected(on) {
+  dot.className = on ? "connected" : "";
+  status.textContent = on ? "live" : "reconnecting…";
+}
+
+function connect() {
+  const src = new EventSource("/events");
+  src.onopen = () => setConnected(true);
+  src.onerror = () => setConnected(false);
+  src.addEventListener("message", (e) => { try { show(JSON.parse(e.data)); } catch {} });
+  src.addEventListener("say",     (e) => { try { show(JSON.parse(e.data)); } catch {} });
+  src.addEventListener("thinking",(e) => { try { thinking(JSON.parse(e.data).text); } catch {} });
+  src.addEventListener("idle",    clear);
+  src.addEventListener("clear",   clear);
+}
+connect();
+</script>
+</body>
+</html>
