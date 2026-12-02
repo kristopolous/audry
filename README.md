@@ -32,6 +32,32 @@ python3 -m venv .venv
 The brain needs the `openai` package (in `.venv`). Everything else (TTS/STT via
 `dyva`'s audio endpoints, the display via `server.py`) is stdlib-only.
 
+## Quickstart (copy-paste)
+
+```bash
+# 1. brain deps
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# 2. environment (adjust the mic + location to your machine)
+export DYVA="https://9ol.es/11434"            # OpenAI-compatible endpoint
+export DYVA_VOICE="en-US_m_dan"              # TTS voice
+export AUDRY_LOCATION="Seattle"              # assumed only when user names no place
+export BRAIN="qwen3.8"                       # the brain model
+export MAX_TOKENS="4096"                     # leave room for SVG output
+export MIC_SOURCE="alsa_input.pci-0000_07_00.6.HiFi__Mic2__source"  # the good mic
+
+# 3. the wall (server + kiosk on the display machine)
+./orchestrate.sh
+
+# 4. the assistant
+.venv/bin/python audry.py                    # live mic loop
+.venv/bin/python audry.py once "weather in Los Angeles"   # one typed turn
+```
+
+To find your mic name: `arecord -l` (pick the input without phantom DC hum —
+on this box that's `Mic2`).
+
 ## Run
 
 ```bash
